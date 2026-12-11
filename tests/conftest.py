@@ -2,7 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import pytest
-from inqaba.config import InqConfig, loads_json5
+from inqaba.config import InqConfig
 
 
 @pytest.fixture
@@ -13,12 +13,12 @@ def configured_test_cloud():
 	active = InqConfig.find_config_file()
 	if active is None or Path(active).resolve() != path.resolve():
 		pytest.skip("Cloud test requires the user's active RAIkeep.json5")
-	provider = loads_json5(path.read_text(encoding="utf-8")).get("TestCloud")
+	provider = InqConfig.load().test_data_cloud
 	if not provider:
-		pytest.skip("TestCloud is unspecified in RAIkeep.json5")
+		pytest.skip("TestDataCloud is unspecified in RAIkeep.json5")
 	root = InqConfig.load().get_cloud_root(provider)
 	if root is None or not Path(root).is_dir():
-		pytest.skip(f"Configured TestCloud {provider} is unavailable")
+		pytest.skip(f"Configured TestDataCloud {provider} is unavailable")
 	return provider, Path(root)
 
 

@@ -56,13 +56,32 @@ class InqConfig:
 				if path_str:
 					self.clouds[name] = self._normalize_path(str(path_str))
 
-		self.live_cloud: str | None = raw.get("LiveCloud")
-		self.test_cloud: str | None = raw.get("TestCloud")
-		for key in ("LiveCloud", "TestCloud"):
-			if key in raw and (not isinstance(raw[key], str) or raw[key] not in self.clouds):
-				raise ValueError(f"{key} must name a configured Cloud entry; got {raw[key]!r}. Configured Cloud entries: {', '.join(self.clouds)}")
-		if self.live_cloud is None:
-			self.live_cloud = self.default_cloud_order[0] if self.default_cloud_order else None
+		live_key = "LiveDataCloud" if "LiveDataCloud" in raw else "LiveCloud"
+		for key in (live_key, "LiveMediaCloud", "TestDataCloud", "TestMediaCloud"):
+			if key in raw:
+				name = raw[key]
+				root = raw_cloud.get(name) if isinstance(name, str) and isinstance(raw_cloud, dict) else None
+				if not isinstance(root, str) or not root.strip() or not name.strip():
+					raise ValueError(f"{key} must name a configured Cloud entry; got {name!r}. Configured Cloud entries: {', '.join(self.clouds)}")
+		order = raw.get("DefaultCloudOrder") or []
+		self._live_data_cloud = raw.get(live_key, order[0] if order else None)
+		self.test_data_cloud = raw.get("TestDataCloud")
+		self.live_media_cloud = raw.get("LiveMediaCloud")
+		self.test_media_cloud = raw.get("TestMediaCloud")
+
+	@property
+	def live_data_cloud(self) -> str:
+		if self._live_data_cloud is None:
+			raise ValueError("LiveDataCloud and LiveCloud are unset and DefaultCloudOrder has no first provider.")
+		return self._live_data_cloud
+
+	@property
+	def live_cloud(self) -> str:
+		return self.live_data_cloud
+
+	@property
+	def test_cloud(self) -> str | None:
+		return self.test_data_cloud
 
 	def cloud_root(self, provider: str) -> InqPath:
 		"""Resolve a named provider strictly; missing keys are configuration errors."""
