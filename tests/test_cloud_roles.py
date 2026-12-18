@@ -1,11 +1,13 @@
 import pytest
 from inqaba import InqConfig
+from inqaba.config import _resolve_roles
 
 
 def test_roles_resolve_configured_provider(configured_test_cloud):
 	provider, root = configured_test_cloud
 	config = InqConfig.load()
-	assert config.test_cloud == provider
+	assert config.test_cloud == config.test_data_cloud == provider
+	assert config.live_cloud == config.live_data_cloud
 	assert config.cloud_root(provider).as_path() == root
 	with pytest.raises(ValueError, match="not configured"):
 		config.cloud_root("Missing-" + provider)
@@ -25,15 +27,13 @@ def test_default_cloud_follows_available_configured_order(configured_test_cloud)
 	({}, ("A", None, None, None)),
 ])
 def test_four_roles_resolve_independently(roles, expected):
-	config = InqConfig({"Cloud": {k: f"/{k}" for k in "ABCD"}, "DefaultCloudOrder": ["A"], **roles})
-	assert (config.live_data_cloud, config.live_media_cloud, config.test_data_cloud, config.test_media_cloud) == expected
-	assert (config.live_cloud, config.test_cloud) == (expected[0], expected[2])
+	assert _resolve_roles(roles, set("ABCD"), "A") == expected
 
 
 @pytest.mark.parametrize("key", ["LiveDataCloud", "LiveMediaCloud", "TestDataCloud", "TestMediaCloud", "LiveCloud"])
 def test_invalid_role_names_the_key(key):
 	with pytest.raises(ValueError, match=key):
-		InqConfig({"Cloud": {}, key: "Missing"})
+		_resolve_roles({key: "Missing"}, set(), None)
 
 
 def test_missing_live_data_source_does_not_supply_a_test_role():

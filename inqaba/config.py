@@ -20,6 +20,20 @@ def missing_configuration_diagnostic() -> str:
 	)
 
 
+def _resolve_roles(roles: dict[str, Any], providers: set[str], default_live: str | None) -> tuple[
+	str | None, str | None, str | None, str | None
+]:
+	"""Resolve CR099 role names independently of paths and configuration discovery."""
+	live_key = "LiveDataCloud" if "LiveDataCloud" in roles else "LiveCloud"
+	for key in (live_key, "LiveMediaCloud", "TestDataCloud", "TestMediaCloud"):
+		if key in roles:
+			name = roles[key]
+			if not isinstance(name, str) or not name.strip() or name not in providers:
+				raise ValueError(f"{key} must name a configured Cloud entry; got {name!r}. Configured Cloud entries: {', '.join(sorted(providers))}")
+	return (roles.get(live_key, default_live), roles.get("LiveMediaCloud"),
+		roles.get("TestDataCloud"), roles.get("TestMediaCloud"))
+
+
 class InqConfig:
 	"""
 	System configuration derived from ~/.config/RAIkeep.json5 or fallback files.
@@ -56,18 +70,12 @@ class InqConfig:
 				if path_str:
 					self.clouds[name] = self._normalize_path(str(path_str))
 
-		live_key = "LiveDataCloud" if "LiveDataCloud" in raw else "LiveCloud"
-		for key in (live_key, "LiveMediaCloud", "TestDataCloud", "TestMediaCloud"):
-			if key in raw:
-				name = raw[key]
-				root = raw_cloud.get(name) if isinstance(name, str) and isinstance(raw_cloud, dict) else None
-				if not isinstance(root, str) or not root.strip() or not name.strip():
-					raise ValueError(f"{key} must name a configured Cloud entry; got {name!r}. Configured Cloud entries: {', '.join(self.clouds)}")
+		valid_names = {name for name in self.clouds
+			if isinstance(raw_cloud[name], str) and raw_cloud[name].strip()}
 		order = raw.get("DefaultCloudOrder") or []
-		self._live_data_cloud = raw.get(live_key, order[0] if order else None)
-		self.test_data_cloud = raw.get("TestDataCloud")
-		self.live_media_cloud = raw.get("LiveMediaCloud")
-		self.test_media_cloud = raw.get("TestMediaCloud")
+		(self._live_data_cloud, self.live_media_cloud,
+			self.test_data_cloud, self.test_media_cloud) = _resolve_roles(
+				raw, valid_names, order[0] if order else None)
 
 	@property
 	def live_data_cloud(self) -> str:
