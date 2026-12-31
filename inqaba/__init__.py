@@ -5,7 +5,7 @@ from .entry import InqEntry
 from .config import DEFAULT_CONFIG_FILE_LOCATION, InqConfig
 from .path import InqPath, InqPathError, InqRelPath
 
-__version__ = "5.2.0"
+__version__ = "5.2.2"
 
 __all__ = [
 	"InqEntry",
